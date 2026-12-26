@@ -22,7 +22,7 @@ public record ProfileUpdateRequest(
         @Size(max = 30) @Pattern(regexp = NOT_BLANK, message = "must not be blank")
         String interestedIn,
 
-        @Size(max = 500) @Pattern(regexp = STORABLE, message = "contains an invalid character")
+        @Size(max = 150) @Pattern(regexp = STORABLE, message = "contains an invalid character")
         String bio,
 
         @Size(max = 100) @Pattern(regexp = NOT_BLANK, message = "must not be blank")

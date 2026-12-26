@@ -43,6 +43,8 @@ To refuse a request from anywhere, throw `ApiException` with an `ErrorCode`. `Er
 
 ## Where this differs from the design documents
 
+The design documents are in a private repository. Paths such as `docs/...` in the code refer to them.
+
 - **Realtime:** Quarkus WebSockets instead of Socket.IO, which is a Node library.
 - **`gaze-authhub.md`:** describes a file-storage product with workspaces. Only its token parts apply here.
 - **Added:** users must be at least 18 (confirmed 2026-12-26).

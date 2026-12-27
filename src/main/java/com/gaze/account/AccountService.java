@@ -4,6 +4,7 @@ import com.gaze.shared.error.ApiException;
 import com.gaze.shared.error.ErrorCode;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
 import java.util.Optional;
 import org.eclipse.microprofile.jwt.JsonWebToken;
@@ -29,6 +30,17 @@ public class AccountService {
     @Transactional
     public User getOrCreateCurrentUser() {
         return findCurrentUser().orElseGet(this::createCurrentUser);
+    }
+
+    /**
+     * Creates the account if needed and locks it until the transaction ends, so two requests from the same person
+     * that change a shared limit, such as the number of photos, run one after the other.
+     */
+    @Transactional(Transactional.TxType.MANDATORY)
+    public User lockCurrentUser() {
+        User user = getOrCreateCurrentUser();
+        users.getEntityManager().lock(user, LockModeType.PESSIMISTIC_WRITE);
+        return user;
     }
 
     private User createCurrentUser() {

@@ -41,6 +41,22 @@ account. `shared` holds the response format, error handling and token check. The
 
 To refuse a request from anywhere, throw `ApiException` with an `ErrorCode`. `ErrorMappers` turns it into the response.
 
+## Photos
+
+The app uploads each photo straight to Cloudinary, so files never pass through this service, and the Cloudinary secret
+never leaves it.
+
+1. `POST /api/v1/profiles/photos/upload-signature` signs one upload into the person's own folder.
+2. The app posts the file and the signed fields to Cloudinary.
+3. `POST /api/v1/profiles/photos` with `publicId`, `version` and `signature` from Cloudinary's answer. The signature proves
+   Cloudinary stored that file, so nobody can add a file they did not upload.
+
+`PUT /api/v1/profiles/photos/order` sets the order, and the first photo is the main one. `DELETE
+/api/v1/profiles/photos/{id}` removes the row, then the file. A person has at most 5 photos.
+
+Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` (see `.env.example`); without them the photo
+endpoints answer `503 PHOTOS_UNAVAILABLE`. Tests use made-up values and never reach Cloudinary.
+
 ## Where this differs from the design documents
 
 The design documents are in a private repository. Paths such as `docs/...` in the code refer to them.
@@ -48,4 +64,5 @@ The design documents are in a private repository. Paths such as `docs/...` in th
 - **Realtime:** Quarkus WebSockets instead of Socket.IO, which is a Node library.
 - **`gaze-authhub.md`:** describes a file-storage product with workspaces. Only its token parts apply here.
 - **Added:** users must be at least 18 (confirmed 2026-12-26).
+- **Photos:** a profile counts as complete without a photo for now, so the app's setup steps still work.
 - **`Gaze Prompt.docx`:** still says Romatic and Express. The architecture document replaces it.

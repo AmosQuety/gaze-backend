@@ -31,6 +31,11 @@ Create a web service from this repository with the **Docker** runtime; Render fi
 
 The image build skips the tests, because they need Docker; run `mvn verify` before merging.
 
+Startup waits for a database that is still waking, such as a paused Neon project: up to 30 seconds per connection and
+10 more tries 10 seconds apart. A wrong password, host or port still stops it with the real error in the log. The
+`DATABASE_ACQUISITION_TIMEOUT`, `DATABASE_LOGIN_TIMEOUT`, `DATABASE_CONNECT_RETRIES` and
+`DATABASE_CONNECT_RETRIES_INTERVAL` settings change these waits.
+
 ## How it is organised
 
 One package per feature under `com.gaze`. A request goes through these layers:

@@ -70,6 +70,36 @@ never leaves it.
 Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` (see `.env.example`); without them the photo
 endpoints answer `503 PHOTOS_UNAVAILABLE`. Tests use made-up values and never reach Cloudinary.
 
+### Photo review
+
+Every photo starts as `PENDING`. Cloudinary's automatic check runs first, and a moderator decides the rest:
+
+- An automatic approval makes the photo `APPROVED`.
+- An automatic rejection keeps it `PENDING` and puts it at the top of the review queue, because the check also flags
+  ordinary swimwear and gym photos.
+- Without a result, the photo waits for a moderator.
+- A moderator's decision is final. A later automatic result never changes it.
+
+The automatic check is off until `CLOUDINARY_MODERATION` is set, for example to `aws_rek` once the Amazon Rekognition AI
+Moderation add-on is installed in Cloudinary. Each upload then asks for the check, and Cloudinary sends the result to
+`POST /api/v1/cloudinary/notifications`, which accepts only notifications signed with the API secret. The address comes
+from `GAZE_PUBLIC_URL`, or from `RENDER_EXTERNAL_URL`, which Render sets. A result that arrives before the app confirms the
+upload waits in `photo_automatic_checks`.
+
+Moderators are people whose row in `users` has the role `MODERATOR` or `SUPER_ADMIN`. Set it in the database:
+
+```sql
+UPDATE users SET role = 'MODERATOR' WHERE email = 'moderator@example.com';
+```
+
+- `GET /api/v1/admin/access` tells the app whether to show the review screen.
+- `GET /api/v1/admin/photos?status=PENDING` lists up to 50 photos, flagged ones first, then the oldest.
+- `POST /api/v1/admin/photos/{id}/review` with `{"decision": "APPROVED"}` or `"REJECTED"` decides one photo and adds a row
+  to `admin_audit_logs`.
+
+Everyone else gets `403 AUTH_FORBIDDEN`. Photos are not hidden from other people yet, because nothing shows other
+people's photos so far. Discovery must show only `APPROVED` ones.
+
 ## Where this differs from the design documents
 
 The design documents are in a private repository. Paths such as `docs/...` in the code refer to them.

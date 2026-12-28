@@ -28,7 +28,15 @@ public class User {
     @Enumerated(EnumType.STRING)
     private AccountStatus accountStatus;
 
+    @Enumerated(EnumType.STRING)
+    private Role role;
+
     private Instant deletedAt;
+
+    /** Moderators and super admins review photos. */
+    public boolean canReviewPhotos() {
+        return role.canReviewPhotos();
+    }
 
     boolean canUseTheApp() {
         return deletedAt == null && accountStatus.canUseTheApp();

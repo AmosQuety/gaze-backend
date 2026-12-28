@@ -35,6 +35,9 @@ public class PhotoStore {
     @Inject
     Cloudinary cloudinary;
 
+    @Inject
+    AutomaticCheckRepository automaticChecks;
+
     @Transactional
     public List<PhotoResponse> listMine() {
         return accounts.findCurrentUser()
@@ -70,6 +73,9 @@ public class PhotoStore {
                 cloudinary.imageUrl(request.publicId(), request.version()),
                 current.size());
         photo.setPrimary(current.isEmpty());
+        photos.lockPublicId(request.publicId());
+        // Cloudinary may already have reported its check, before the app confirmed the upload
+        automaticChecks.takeResult(request.publicId()).ifPresent(photo::applyAutomaticCheck);
         photos.persist(photo);
         List<Photo> all = new ArrayList<>(current);
         all.add(photo);

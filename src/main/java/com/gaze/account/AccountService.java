@@ -43,6 +43,13 @@ public class AccountService {
         return user;
     }
 
+    /** The signed-in moderator. Anyone else is refused, including a person who has not used Gaze yet. */
+    public User requirePhotoReviewer() {
+        return findCurrentUser()
+                .filter(User::canReviewPhotos)
+                .orElseThrow(() -> new ApiException(ErrorCode.AUTH_FORBIDDEN, "Only moderators can review photos"));
+    }
+
     private User createCurrentUser() {
         users.insertIfAbsent(token.getSubject(), token.getClaim("email"));
         return findCurrentUser().orElseThrow(() -> new IllegalStateException("Account missing right after creation"));

@@ -35,6 +35,12 @@ public class Cloudinary {
     /** Shrinks very large pictures when they arrive, so no stored photo is wider or taller than this. */
     static final String INCOMING_TRANSFORMATION = "c_limit,w_2000,h_2000";
 
+    /** Where Cloudinary sends the result of its automatic check. */
+    public static final String NOTIFICATION_PATH = "/api/v1/cloudinary/notifications";
+
+    /** Cloudinary's advice: refuse a notification signed more than two hours ago. */
+    static final Duration NOTIFICATION_MAX_AGE = Duration.ofHours(2);
+
     private final HttpClient http =
             HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
@@ -52,6 +58,12 @@ public class Cloudinary {
         signed.put("public_id", publicId);
         signed.put("timestamp", Long.toString(now.getEpochSecond()));
         signed.put("transformation", INCOMING_TRANSFORMATION);
+        if (settings.checksAutomatically()) {
+            signed.put("moderation", settings.moderation().orElseThrow());
+            signed.put(
+                    "notification_url",
+                    stripTrailingSlash(settings.publicApiUrl().orElseThrow()) + NOTIFICATION_PATH);
+        }
         String uploadUrl = settings.apiUrl() + "/v1_1/" + settings.cloudName().orElseThrow() + "/image/upload";
         return new UploadForm(uploadUrl, settings.apiKey().orElseThrow(), signed, sign(signed));
     }
@@ -64,11 +76,46 @@ public class Cloudinary {
                 expected.getBytes(StandardCharsets.US_ASCII), signature.getBytes(StandardCharsets.US_ASCII));
     }
 
+    /**
+     * True when Cloudinary sent this notification: the signature is the SHA-1 or SHA-256 hex digest of the body, the
+     * X-Cld-Timestamp header and the API secret, and the timestamp is recent.
+     */
+    boolean isGenuineNotification(byte[] body, String timestamp, String signature, Instant now) {
+        if (!settings.isConfigured() || timestamp == null || signature == null || !timestamp.matches("[0-9]{1,12}")) {
+            return false;
+        }
+        Instant signedAt = Instant.ofEpochSecond(Long.parseLong(timestamp));
+        if (signedAt.isBefore(now.minus(NOTIFICATION_MAX_AGE)) || signedAt.isAfter(now.plus(Duration.ofMinutes(5)))) {
+            return false;
+        }
+        String algorithm = switch (signature.length()) {
+            case 40 -> "SHA-1";
+            case 64 -> "SHA-256";
+            default -> null;
+        };
+        if (algorithm == null) {
+            return false;
+        }
+        byte[] suffix = (timestamp + settings.apiSecret().orElseThrow()).getBytes(StandardCharsets.UTF_8);
+        byte[] signedBytes = new byte[body.length + suffix.length];
+        System.arraycopy(body, 0, signedBytes, 0, body.length);
+        System.arraycopy(suffix, 0, signedBytes, body.length, suffix.length);
+        String expected = HexFormat.of().formatHex(digest(algorithm, signedBytes));
+        return MessageDigest.isEqual(
+                expected.getBytes(StandardCharsets.US_ASCII),
+                signature.toLowerCase(java.util.Locale.ROOT).getBytes(StandardCharsets.US_ASCII));
+    }
+
     String imageUrl(String publicId, long version) {
         requireConfigured();
         // f_auto and q_auto let Cloudinary send each phone the smallest format it can show
         return settings.deliveryUrl() + "/" + settings.cloudName().orElseThrow() + "/image/upload/f_auto,q_auto/v"
                 + version + "/" + publicId;
+    }
+
+    /** True for files this service signed: they are all under the photos folder. */
+    boolean isGazePhoto(String publicId) {
+        return publicId != null && publicId.startsWith(settings.folder() + "/");
     }
 
     String folderFor(java.util.UUID userId) {
@@ -120,13 +167,21 @@ public class Cloudinary {
                 .entrySet().stream()
                         .map(parameter -> parameter.getKey() + "=" + parameter.getValue())
                         .collect(Collectors.joining("&"));
+        return HexFormat.of()
+                .formatHex(digest(
+                        "SHA-1", (joined + settings.apiSecret().orElseThrow()).getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private static byte[] digest(String algorithm, byte[] input) {
         try {
-            byte[] digest = MessageDigest.getInstance("SHA-1")
-                    .digest((joined + settings.apiSecret().orElseThrow()).getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
+            return MessageDigest.getInstance(algorithm).digest(input);
         } catch (NoSuchAlgorithmException impossible) {
-            throw new IllegalStateException("Every Java runtime must provide SHA-1", impossible);
+            throw new IllegalStateException("Every Java runtime must provide " + algorithm, impossible);
         }
+    }
+
+    private static String stripTrailingSlash(String url) {
+        return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
     }
 
     private void requireConfigured() {

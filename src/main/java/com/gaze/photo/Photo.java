@@ -32,6 +32,12 @@ public class Photo {
 
     private String moderationStatus;
 
+    /** What Cloudinary's automatic check said: APPROVED, REJECTED, or empty when it has not run. */
+    private String automaticCheck;
+
+    /** When a moderator decided. Empty until then. */
+    private Instant reviewedAt;
+
     @CreationTimestamp
     private Instant createdAt;
 
@@ -43,6 +49,22 @@ public class Photo {
         this.displayOrder = displayOrder;
         this.isPrimary = false;
         this.moderationStatus = "PENDING";
+    }
+
+    /**
+     * An automatic approval is enough, but an automatic rejection waits for a person, because the check also flags
+     * ordinary swimwear and gym photos. Nothing automatic overrides a moderator's decision.
+     */
+    void applyAutomaticCheck(String result) {
+        automaticCheck = result;
+        if (reviewedAt == null) {
+            moderationStatus = "APPROVED".equals(result) ? "APPROVED" : "PENDING";
+        }
+    }
+
+    void review(String decision, Instant at) {
+        moderationStatus = decision;
+        reviewedAt = at;
     }
 
     void moveTo(int position) {

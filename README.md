@@ -23,6 +23,14 @@ If Maven fails because your own settings point to a proxy you cannot reach, add 
 
 If Docker Desktop is stopped, run `export DOCKER_HOST=unix:///var/run/docker.sock` to use the system Docker engine.
 
+## Deploy on Render
+
+Create a web service from this repository with the **Docker** runtime; Render finds the `Dockerfile` by itself. Set
+`DATABASE_JDBC_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, the three `CLOUDINARY_*` values and `CORS_ORIGINS`
+(see `.env.example`). Render sets `PORT`. Use `/q/health` as the health check path: it also checks the database.
+
+The image build skips the tests, because they need Docker; run `mvn verify` before merging.
+
 ## How it is organised
 
 One package per feature under `com.gaze`. A request goes through these layers:
